@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Design Pipeline — Wizard of Oz</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#F5F5F5;
+    --surface:#FFFFFF;
+    --border:#D4D4D4;
+    --text:#1A1A1A;
+    --text-secondary:#6B6B6B;
+    --text-muted:#999;
+    --hover:#EBEBEB;
+    --active:#E0E0E0;
+    --accent:#444;
+    --font:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif;
+  }
+  html{font-size:14px}
+  body{font-family:var(--font);color:var(--text);background:var(--bg);overflow:hidden;height:100vh;display:flex;flex-direction:column}
+
+  /* ─── Topbar ─── */
+  .topbar{height:48px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 16px;gap:12px;flex-shrink:0}
+  .topbar-logo{font-weight:700;font-size:15px;color:var(--text);display:flex;align-items:center;gap:6px}
+  .topbar-logo .block{width:20px;height:20px;background:#888;border-radius:3px}
+  .topbar-nav{display:flex;gap:2px;margin-left:12px}
+  .topbar-nav span{padding:6px 10px;font-size:12px;color:var(--text-secondary);border-radius:4px}
+  .topbar-search{flex:1;max-width:300px;margin:0 auto;height:32px;background:var(--bg);border:1px solid var(--border);border-radius:6px}
+  .topbar-avatar{width:28px;height:28px;border-radius:50%;background:#999;margin-left:auto}
+
+  /* ─── Layout ─── */
+  .layout{display:flex;flex:1;overflow:hidden}
+
+  /* ─── Sidebar ─── */
+  .sidebar{width:200px;background:var(--surface);border-right:1px solid var(--border);padding:12px 0;flex-shrink:0}
+  .sidebar-label{font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;padding:8px 16px 4px}
+  .sidebar-item{padding:6px 16px;font-size:12px;color:var(--text-secondary);cursor:pointer;display:flex;align-items:center;gap:8px}
+  .sidebar-item:hover{background:var(--hover)}
+  .sidebar-item.active{background:var(--active);color:var(--text);font-weight:600}
+  .sidebar-item .dot{width:6px;height:6px;border-radius:50%;background:var(--text-muted)}
+  .sidebar-divider{height:1px;background:var(--border);margin:8px 12px}
+  .sidebar-project{padding:8px 16px;font-size:12px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:8px}
+  .sidebar-project .block{width:18px;height:18px;background:#aaa;border-radius:3px}
+
+  /* ─── Main ─── */
+  .main{flex:1;overflow:hidden;background:var(--surface);display:flex;flex-direction:column}
+
+  /* ─── List view ─── */
+  .list-view{padding:24px 28px;overflow-y:auto;flex:1}
+  .list-header h1{font-size:18px;font-weight:700;margin-bottom:4px}
+  .list-header p{font-size:11px;color:var(--text-muted);margin-bottom:16px}
+  .list-toolbar{display:flex;gap:6px;margin-bottom:14px}
+  .list-toolbar .pill{padding:4px 10px;border:1px solid var(--border);border-radius:4px;font-size:11px;color:var(--text-secondary);background:var(--surface)}
+
+  .ticket-table{width:100%;border-collapse:collapse}
+  .ticket-table th{text-align:left;font-size:10px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;padding:8px 10px;border-bottom:1px solid var(--border)}
+  .ticket-table td{padding:10px;font-size:12px;border-bottom:1px solid #eee;cursor:pointer}
+  .ticket-table tr:hover td{background:var(--hover)}
+  .ticket-key{font-weight:600;color:var(--accent)}
+  .ticket-title{color:var(--text)}
+  .pill-status{display:inline-block;padding:2px 8px;border-radius:3px;font-size:10px;font-weight:600;background:#E8E8E8;color:#555}
+  .pill-priority{display:inline-block;width:8px;height:8px;border-radius:50%;background:#999}
+  .pill-priority.high{background:#666}
+
+  /* ─── Detail view ─── */
+  .detail-view{display:none;flex:1;overflow:hidden;flex-direction:column}
+  .detail-view.active{display:flex}
+  .detail-back{padding:10px 20px;font-size:12px;color:var(--text-secondary);cursor:pointer;display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--border)}
+  .detail-back:hover{color:var(--text)}
+  .detail-columns{display:flex;flex:1;overflow:hidden}
+
+  /* ─── Ticket column ─── */
+  .ticket-col{flex:0 0 55%;overflow-y:auto;padding:20px 24px;border-right:1px solid var(--border)}
+  .ticket-col h2{font-size:16px;font-weight:700;margin-bottom:4px}
+  .ticket-breadcrumb{font-size:10px;color:var(--text-muted);margin-bottom:12px}
+  .ticket-meta{display:flex;gap:8px;margin-bottom:16px}
+  .ticket-meta .tag{padding:3px 8px;border-radius:3px;font-size:10px;font-weight:600;background:#E8E8E8;color:#555}
+
+  .content-block{background:var(--bg);border-radius:6px;padding:14px;margin-bottom:12px}
+  .content-block-label{font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+  .grey-line{height:8px;background:#ddd;border-radius:3px;margin-bottom:6px}
+  .grey-line.w80{width:80%}
+  .grey-line.w60{width:60%}
+  .grey-line.w90{width:90%}
+  .grey-line.w70{width:70%}
+  .grey-line.w50{width:50%}
+  .grey-line.w40{width:40%}
+  .grey-line.short{height:6px}
+
+  .details-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+  .detail-field{font-size:11px}
+  .detail-field .label{color:var(--text-muted);font-weight:600;margin-bottom:2px}
+  .detail-field .value{color:var(--text)}
+
+  .comments-placeholder{margin-top:16px}
+  .comments-placeholder h3{font-size:12px;font-weight:700;margin-bottom:10px;color:var(--text-secondary)}
+  .comment-block{display:flex;gap:8px;margin-bottom:12px}
+  .comment-avatar{width:24px;height:24px;border-radius:50%;background:#ccc;flex-shrink:0}
+  .comment-lines{flex:1}
+  .comment-lines .name{font-size:10px;font-weight:600;color:var(--text-secondary);margin-bottom:4px}
+
+  /* ─── AI Panel ─── */
+  .panel-col{flex:0 0 45%;overflow-y:auto;padding:20px;background:var(--bg)}
+  .panel-header{margin-bottom:16px}
+  .panel-header h3{font-size:13px;font-weight:700;display:flex;align-items:center;gap:6px}
+  .panel-header h3 .icon{width:16px;height:16px;background:#888;border-radius:3px}
+  .panel-header p{font-size:10px;color:var(--text-muted);margin-top:2px}
+
+  .analyze-btn{width:100%;padding:10px;border:2px dashed var(--border);border-radius:6px;background:none;font-size:12px;font-weight:600;color:var(--text-secondary);cursor:pointer;transition:all .15s}
+  .analyze-btn:hover{border-color:var(--accent);color:var(--text)}
+  .analyze-btn:disabled{opacity:.5;cursor:not-allowed}
+
+  .panel-empty{text-align:center;padding:40px 20px;color:var(--text-muted);font-size:11px}
+
+  /* ─── Response states ─── */
+  .response{animation:fadeIn .3s ease}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .response-pill{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:4px;font-size:11px;font-weight:700;margin-bottom:12px}
+  .pill-green{background:#E0E0E0;color:#333;border:1px solid #bbb}
+  .pill-amber{background:#D4D4D4;color:#222;border:1px solid #aaa}
+  .pill-blue{background:#E8E8E8;color:#333;border:1px solid #bbb}
+
+  .confidence{font-size:10px;color:var(--text-muted);margin-left:8px}
+
+  .section-label{font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin:12px 0 6px}
+  .brief-block{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:12px;margin-bottom:8px}
+  .brief-block-header{font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+
+  .assumption-tag{display:inline-block;padding:3px 8px;border-radius:3px;font-size:10px;font-weight:600;background:#E0E0E0;color:#555;margin:2px}
+  .assumption-callout{background:#F0F0F0;border-left:3px solid #999;padding:8px 10px;border-radius:0 4px 4px 0;font-size:11px;color:var(--text-secondary);margin:6px 0;line-height:1.5}
+
+  .edge-case{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:10px;margin-bottom:6px}
+  .edge-case-title{font-size:11px;font-weight:600;margin-bottom:4px}
+  .edge-case-tag{font-size:10px;margin-top:4px}
+  .edge-case-tag.clarify{color:#666;font-weight:600}
+  .edge-case-tag.decision{color:#444;font-weight:600}
+
+  .clarify-question{display:flex;gap:8px;margin-bottom:8px;padding:8px;background:var(--surface);border:1px solid var(--border);border-radius:6px}
+  .clarify-num{width:20px;height:20px;border-radius:50%;background:#ddd;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#555;flex-shrink:0}
+  .clarify-body{font-size:11px;line-height:1.5}
+  .clarify-body strong{font-size:10px;text-transform:uppercase;letter-spacing:.3px;color:var(--text-muted)}
+
+  .gap-banner{background:#EBEBEB;border:1px solid #ccc;border-radius:6px;padding:10px;font-size:11px;color:#444;margin-bottom:12px;line-height:1.5}
+  .gap-tag{display:inline-block;background:#ddd;border:1px solid #bbb;font-size:10px;font-weight:600;padding:2px 6px;border-radius:3px;margin:1px}
+
+  .missing-section{margin-bottom:10px}
+  .missing-section h4{font-size:11px;font-weight:600;color:var(--text-secondary);margin-bottom:6px}
+  .missing-tag{display:inline-block;padding:3px 8px;border-radius:3px;font-size:10px;font-weight:600;margin:2px}
+  .missing-tag.critical{background:#D4D4D4;color:#333}
+  .missing-tag.important{background:#E8E8E8;color:#555}
+
+  /* ─── Action buttons ─── */
+  .panel-actions{display:flex;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
+  .btn-primary{flex:1;padding:9px;border:none;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;background:#333;color:#fff;transition:all .15s}
+  .btn-primary:hover{background:#111}
+  .btn-primary:disabled{opacity:.5;cursor:not-allowed;pointer-events:none}
+  .btn-secondary{flex:1;padding:9px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;background:var(--surface);color:var(--text);transition:all .15s}
+  .btn-secondary:hover{background:var(--hover)}
+
+  /* ─── Designer notes ─── */
+  .designer-notes{margin-top:12px;border:1px solid var(--border);border-radius:6px;background:var(--surface);overflow:hidden;animation:fadeIn .3s ease}
+  .designer-notes-header{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--border);background:#F0F0F0}
+  .designer-notes-header-left{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.3px}
+  .designer-notes-avatar{width:18px;height:18px;border-radius:50%;background:#999;color:#fff;display:flex;align-items:center;justify-content:center;font-size:7px;font-weight:700}
+  .designer-notes-actions{display:flex;gap:4px}
+  .designer-notes-edit,.designer-notes-delete{border:none;background:none;font-size:11px;font-weight:600;cursor:pointer;padding:2px 6px;border-radius:3px}
+  .designer-notes-edit{color:var(--accent)}.designer-notes-edit:hover{background:var(--hover)}
+  .designer-notes-delete{color:var(--text-muted)}.designer-notes-delete:hover{background:#f0d0d0;color:#900}
+  .designer-notes-body{padding:10px 12px}
+  .designer-notes-body p{font-size:12px;line-height:1.6;white-space:pre-wrap}
+  .designer-notes-meta{font-size:10px;color:var(--text-muted);margin-top:6px}
+
+  /* ─── Handoff card ─── */
+  .handoff-card{margin-top:12px;border:1px solid var(--border);border-radius:6px;background:var(--surface);overflow:hidden;animation:fadeIn .3s ease}
+  .handoff-header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border);font-size:11px;font-weight:600;background:#F0F0F0}
+  .handoff-body{padding:12px}
+  .handoff-body p{font-size:12px;margin-bottom:10px}
+  .handoff-agent{display:flex;align-items:center;gap:10px;padding:10px;background:var(--bg);border-radius:6px;margin-bottom:10px}
+  .handoff-agent-icon{width:32px;height:32px;border-radius:6px;background:#ccc;display:flex;align-items:center;justify-content:center}
+  .handoff-agent-name{font-size:12px;font-weight:600}
+  .handoff-agent-status{font-size:10px;color:var(--text-muted);display:flex;align-items:center;gap:4px}
+  .pulse{width:6px;height:6px;border-radius:50%;background:#888;animation:pulse 1.5s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+  .handoff-notify{font-size:11px;color:var(--text-secondary);display:flex;align-items:center;gap:6px;padding:8px;background:var(--bg);border-radius:4px}
+  .handoff-notify svg{width:14px;height:14px;flex-shrink:0}
+
+  /* ─── Bot comment ─── */
+  .comment-bot .comment-avatar{background:#888;color:#fff;font-size:8px;display:flex;align-items:center;justify-content:center;font-weight:700}
+  .comment-tag{background:#ddd;padding:1px 4px;border-radius:3px;font-weight:600;font-size:10px}
+
+  /* ─── Tool picker ─── */
+  .tool-popover{position:absolute;bottom:calc(100% + 6px);left:0;right:0;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.12);padding:8px;z-index:50;animation:fadeIn .15s ease}
+  .tool-popover-title{font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;padding:4px 8px 6px}
+  .tool-option{display:flex;align-items:center;gap:10px;padding:8px;border-radius:6px;cursor:pointer;transition:background .1s}
+  .tool-option:hover{background:var(--hover)}
+  .tool-option-icon{width:28px;height:28px;border-radius:6px;background:#ddd;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#666}
+  .tool-option-name{font-size:12px;font-weight:600}
+  .tool-option-desc{font-size:10px;color:var(--text-muted)}
+
+  /* ─── Edit modal ─── */
+  .edit-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:200;display:flex;align-items:center;justify-content:center;animation:fadeIn .2s ease}
+  .edit-modal{background:var(--surface);border-radius:10px;width:440px;max-height:80vh;overflow:hidden;box-shadow:0 16px 48px rgba(0,0,0,.2)}
+  .edit-modal-header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border)}
+  .edit-modal-header h3{font-size:14px;font-weight:700}
+  .edit-modal-close{width:24px;height:24px;border:none;background:none;cursor:pointer;border-radius:4px;font-size:16px;color:var(--text-muted);display:flex;align-items:center;justify-content:center}
+  .edit-modal-close:hover{background:var(--hover)}
+  .edit-modal-body{padding:18px}
+  .edit-modal-body textarea{width:100%;min-height:100px;border:1px solid var(--border);border-radius:6px;padding:10px;font-family:var(--font);font-size:12px;resize:vertical;outline:none}
+  .edit-modal-body textarea:focus{border-color:#888}
+  .edit-modal-body label{display:block;font-size:10px;font-weight:600;color:var(--text-muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.3px}
+  .edit-modal-body .hint{font-size:10px;color:var(--text-muted);margin-top:8px;line-height:1.5}
+  .edit-modal-footer{display:flex;justify-content:flex-end;gap:8px;padding:14px 18px;border-top:1px solid var(--border)}
+  .edit-modal-footer button{padding:7px 14px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer}
+  .edit-cancel{border:1px solid var(--border);background:var(--surface);color:var(--text)}
+  .edit-save{border:none;background:#333;color:#fff}
+
+  /* ─── Toast ─── */
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(60px);background:#333;color:#fff;padding:10px 18px;border-radius:6px;font-size:12px;font-weight:500;box-shadow:0 4px 16px rgba(0,0,0,.2);z-index:9999;opacity:0;transition:all .3s;pointer-events:none}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* ─── Loading skeleton ─── */
+  .skeleton{height:10px;background:#ddd;border-radius:3px;margin-bottom:8px;animation:shimmer 1.2s infinite}
+  .skeleton.h16{height:14px}.skeleton.w80{width:80%}.skeleton.w60{width:60%}.skeleton.w90{width:90%}.skeleton.w40{width:40%}
+  @keyframes shimmer{0%{opacity:.6}50%{opacity:1}100%{opacity:.6}}
+
+  /* ─── Wizard control bar ─── */
+  .wizard-bar{position:fixed;bottom:0;left:0;right:0;height:44px;background:#1A1A1A;display:flex;align-items:center;padding:0 16px;gap:10px;z-index:300;font-size:11px;color:#aaa}
+  .wizard-bar .label{color:#666;font-weight:700;text-transform:uppercase;letter-spacing:.5px;font-size:9px;margin-right:4px}
+  .wizard-key{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;background:#333;border:1px solid #555;border-radius:3px;font-size:10px;font-weight:600;color:#ccc;margin-right:2px}
+  .wizard-action{color:#aaa;margin-right:14px;display:flex;align-items:center;gap:4px}
+  .wizard-divider{width:1px;height:24px;background:#333;margin:0 6px}
+  .wizard-status{margin-left:auto;display:flex;align-items:center;gap:6px}
+  .wizard-dot{width:6px;height:6px;border-radius:50%;background:#555}
+  .wizard-dot.active{background:#8f8}
+  body{padding-bottom:44px}
+</style>
+</head>
+<body>
+
+<!-- ═══ TOPBAR ═══ -->
+<div class="topbar">
+  <div class="topbar-logo"><div class="block"></div> Jira</div>
+  <div class="topbar-nav"><span>Your work</span><span>Projects</span><span>Filters</span></div>
+  <div class="topbar-search"></div>
+  <div class="topbar-avatar"></div>
+</div>
+
+<div class="layout">
+  <!-- ═══ SIDEBAR ═══ -->
+  <div class="sidebar">
+    <div class="sidebar-project"><div class="block"></div> Workplace Solutions</div>
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-label">Planning</div>
+    <div class="sidebar-item"><div class="dot"></div> Summary</div>
+    <div class="sidebar-item active"><div class="dot"></div> Board</div>
+    <div class="sidebar-item"><div class="dot"></div> Backlog</div>
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-label">Development</div>
+    <div class="sidebar-item"><div class="dot"></div> Code</div>
+  </div>
+
+  <div class="main">
+    <!-- ═══ LIST VIEW ═══ -->
+    <div class="list-view" id="listView">
+      <div class="list-header">
+        <h1>Workplace Solutions</h1>
+        <p>SCRUM Sprint 1 &middot; 3 issues</p>
+      </div>
+      <div class="list-toolbar">
+        <div class="pill">Assignee</div>
+        <div class="pill">Priority</div>
+        <div class="pill">Status</div>
+      </div>
+      <table class="ticket-table">
+        <thead><tr><th>Key</th><th>Summary</th><th>Type</th><th>Priority</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr data-ticket="scrum1"><td class="ticket-key">SCRUM-1</td><td class="ticket-title">Grant acceptance reminder flow</td><td>Story</td><td><span class="pill-priority"></span></td><td><span class="pill-status">TO DO</span></td></tr>
+          <tr data-ticket="scrum2"><td class="ticket-key">SCRUM-2</td><td class="ticket-title">Grant acceptance confirmation screen</td><td>Story</td><td><span class="pill-priority"></span></td><td><span class="pill-status">TO DO</span></td></tr>
+          <tr data-ticket="scrum3"><td class="ticket-key">SCRUM-3</td><td class="ticket-title">Bulk grant status view</td><td>Task</td><td><span class="pill-priority high"></span></td><td><span class="pill-status">TO DO</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ═══ DETAIL VIEW ═══ -->
+    <div class="detail-view" id="detailView">
+      <div class="detail-back" id="backBtn">&larr; Back to list</div>
+      <div class="detail-columns">
+        <div class="ticket-col" id="ticketCol"></div>
+        <div class="panel-col">
+          <div class="panel-header">
+            <h3>Design Pipeline</h3>
+            <p>AI-powered design intake analysis</p>
+          </div>
+          <button class="analyze-btn" id="analyzeBtn" onclick="analyzeTicket()">Analyze ticket</button>
+          <div id="responseArea"><div class="panel-empty">Click Analyze to evaluate this ticket.</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ WIZARD CONTROL BAR ═══ -->
+<div class="wizard-bar">
+  <span class="label">Wizard</span>
+  <span class="wizard-action"><span class="wizard-key">1</span> Green brief</span>
+  <span class="wizard-action"><span class="wizard-key">2</span> Amber brief</span>
+  <span class="wizard-action"><span class="wizard-key">3</span> Blue questions</span>
+  <span class="wizard-divider"></span>
+  <span class="wizard-action"><span class="wizard-key">R</span> Reset</span>
+  <span class="wizard-action"><span class="wizard-key">Esc</span> Back</span>
+  <div class="wizard-status">
+    <span id="wizardTicket">No ticket</span>
+    <span class="wizard-dot" id="wizardDot"></span>
+  </div>
+</div>
+
+<script>
+const state = { currentTicket: null, analyzed: {}, loading: false, notes: {} };
+
+const tickets = {
+  scrum1: { key: 'SCRUM-1', title: 'Grant acceptance reminder flow', type: 'Story', component: 'Client Platform — Grants', defaultResponse: 'amber' },
+  scrum2: { key: 'SCRUM-2', title: 'Grant acceptance confirmation screen', type: 'Story', component: 'Client Platform — Grants', defaultResponse: 'green' },
+  scrum3: { key: 'SCRUM-3', title: 'Bulk grant status view', type: 'Task', component: 'Grants', defaultResponse: 'blue' }
+};
+
+// ─── Navigation ───
+function showList() {
+  document.getElementById('listView').style.display = 'block';
+  document.getElementById('detailView').style.display = 'none';
+  document.getElementById('detailView').classList.remove('active');
+  state.currentTicket = null;
+  document.getElementById('wizardTicket').textContent = 'No ticket';
+  document.getElementById('wizardDot').classList.remove('active');
+}
+
+function showDetail(id) {
+  const t = tickets[id];
+  if (!t) return;
+  state.currentTicket = id;
+  document.getElementById('listView').style.display = 'none';
+  document.getElementById('detailView').style.display = 'flex';
+  document.getElementById('detailView').classList.add('active');
+
+  document.getElementById('wizardTicket').textContent = t.key;
+  document.getElementById('wizardDot').classList.add('active');
+
+  document.getElementById('ticketCol').innerHTML = `
+    <div class="ticket-breadcrumb">Spaces / Workplace Solutions / ${t.key}</div>
+    <h2>${t.key} — ${t.title}</h2>
+    <div class="ticket-meta"><span class="tag">${t.type}</span><span class="tag">TO DO</span><span class="tag">${t.component}</span></div>
+    <div class="details-grid">
+      <div class="detail-field"><div class="label">Reporter</div><div class="value">Sarah Kim</div></div>
+      <div class="detail-field"><div class="label">Assignee</div><div class="value">nihel mouelhi</div></div>
+      <div class="detail-field"><div class="label">Sprint</div><div class="value">SCRUM Sprint 1</div></div>
+      <div class="detail-field"><div class="label">Priority</div><div class="value">Medium</div></div>
+    </div>
+    <div class="content-block"><div class="content-block-label">Description</div><div class="grey-line w90"></div><div class="grey-line w80"></div><div class="grey-line w60"></div><div class="grey-line w90"></div><div class="grey-line w40"></div></div>
+    <div class="content-block"><div class="content-block-label">Acceptance criteria</div><div class="grey-line w80"></div><div class="grey-line w70"></div><div class="grey-line w60"></div><div class="grey-line w50"></div></div>
+    <div class="content-block"><div class="content-block-label">Notes</div><div class="grey-line w60"></div><div class="grey-line w50"></div></div>
+    <div class="comments-placeholder"><h3>Comments</h3>
+      <div class="comment-block"><div class="comment-avatar"></div><div class="comment-lines"><div class="name">Sarah Kim &middot; 2 days ago</div><div class="grey-line short w90"></div><div class="grey-line short w70"></div></div></div>
+      <div class="comment-block"><div class="comment-avatar"></div><div class="comment-lines"><div class="name">Priya Desai &middot; 1 day ago</div><div class="grey-line short w80"></div><div class="grey-line short w60"></div></div></div>
+    </div>`;
+
+  if (state.analyzed[id]) {
+    setAnalyzed();
+    renderResponse(state.analyzed[id]);
+  } else {
+    resetAnalyze();
+  }
+  document.querySelector('.ticket-col').scrollTop = 0;
+  document.querySelector('.panel-col').scrollTop = 0;
+}
+
+function resetAnalyze() {
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = false;
+  btn.textContent = 'Analyze ticket';
+  document.getElementById('responseArea').innerHTML = '<div class="panel-empty">Click Analyze to evaluate this ticket.</div>';
+}
+
+function setAnalyzed() {
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+  btn.textContent = '✓ Analysis complete';
+}
+
+// ─── Analyze (shows skeleton, auto-responds after delay; wizard keys override) ───
+function analyzeTicket() {
+  if (state.loading || !state.currentTicket) return;
+  state.loading = true;
+  const id = state.currentTicket;
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+  btn.textContent = 'Analyzing...';
+  document.getElementById('responseArea').innerHTML = `<div style="padding:16px 0"><div class="skeleton h16 w60"></div><div class="skeleton w90"></div><div class="skeleton w80"></div><div class="skeleton w90"></div><div style="height:10px"></div><div class="skeleton h16 w40"></div><div class="skeleton w80"></div><div class="skeleton w60"></div></div>`;
+  setTimeout(() => {
+    if (!state.loading) return;
+    const type = tickets[id].defaultResponse;
+    state.loading = false;
+    state.analyzed[id] = type;
+    renderResponse(type);
+    setAnalyzed();
+    document.querySelector('.panel-col').scrollTop = 0;
+  }, 2500);
+}
+
+// ─── Render response by type ───
+function renderResponse(type) {
+  const area = document.getElementById('responseArea');
+  if (type === 'green') area.innerHTML = getGreenResponse();
+  else if (type === 'amber') area.innerHTML = getAmberResponse();
+  else if (type === 'blue') area.innerHTML = getBlueResponse();
+  else if (type === 'generated') area.innerHTML = getGeneratedBrief();
+
+  const id = state.currentTicket;
+  if (state.notes[id]) renderDesignerNotes(id, state.notes[id]);
+}
+
+// ─── GREEN: Clean brief ───
+function getGreenResponse() {
+  return `<div class="response">
+  <span class="response-pill pill-green">Ready for design</span><span class="confidence">Confidence: High</span>
+  <div class="section-label">Product ask</div><div class="grey-line w90"></div><div class="grey-line w70"></div>
+  <div class="section-label">User &amp; context</div><div class="grey-line w60"></div><div class="grey-line w50"></div>
+  <div class="section-label">Problem statement</div><div class="grey-line w90"></div><div class="grey-line w70"></div>
+  <div class="section-label">Requirements</div><div class="grey-line w80"></div><div class="grey-line w60"></div>
+  <div class="section-label">Edge cases</div>
+  <span class="assumption-tag">Backend failure</span><span class="assumption-tag">Grant type variation</span>
+  <div class="panel-actions"><button class="btn-primary" data-action="figma">Send to Exploration Agent</button><button class="btn-secondary" data-action="edit">Edit brief</button></div></div>`;
+}
+
+// ─── AMBER: Brief with assumptions ───
+function getAmberResponse() {
+  return `<div class="response">
+  <span class="response-pill pill-amber">Review assumptions</span><span class="confidence">Confidence: Medium</span>
+  <div class="section-label">Product ask</div><div class="grey-line w90"></div><div class="grey-line w70"></div>
+  <div class="section-label">User &amp; context</div><div class="grey-line w60"></div><div class="grey-line w50"></div>
+  <div class="section-label">Requirements</div><div class="grey-line w80"></div><div class="grey-line w60"></div>
+  <span class="assumption-tag">Assumed: in-app reminders</span><span class="assumption-tag">Assumed: 30/7/1 day cadence</span><span class="assumption-tag">Assumed: copy improvement only</span>
+  <div class="section-label">Edge cases</div>
+  <span class="assumption-tag">Expired window</span><span class="assumption-tag">Missing tax forms</span><span class="assumption-tag">Multi-grant</span>
+  <div class="panel-actions"><button class="btn-primary" data-action="figma">Send to Exploration Agent</button><button class="btn-secondary" data-action="edit">Edit brief</button></div></div>`;
+}
+
+// ─── BLUE: Needs input ───
+function getBlueResponse() {
+  return `<div class="response">
+  <span class="response-pill pill-blue">Needs input</span>
+  <div class="section-label">Missing critical</div>
+  <span class="missing-tag critical">User role</span><span class="missing-tag critical">Surface</span><span class="missing-tag critical">Platform</span>
+  <div class="section-label">Missing important</div>
+  <span class="missing-tag important">Edge states</span><span class="missing-tag important">Accessibility</span><span class="missing-tag important">Content/tone</span><span class="missing-tag important">Scope</span><span class="missing-tag important">Dependencies</span>
+  <div class="section-label">Clarifying questions</div>
+  <span class="assumption-tag">1. User role</span><span class="assumption-tag">2. Surface</span><span class="assumption-tag">3. Platform</span><span class="assumption-tag">4. Grant volume</span><span class="assumption-tag">5. Export scope</span>
+  <div class="panel-actions"><button class="btn-primary" data-action="jira">Post questions on Jira</button><button class="btn-secondary" data-action="generate">Generate brief anyway</button></div></div>`;
+}
+
+// ─── Generated brief (from blue) ───
+function getGeneratedBrief() {
+  return `<div class="response">
+  <span class="response-pill pill-amber">Generated with gaps</span><span class="confidence">Confidence: Low</span>
+  <div style="margin:8px 0"><span class="gap-tag">User role</span><span class="gap-tag">Surface</span><span class="gap-tag">Platform</span></div>
+  <div class="section-label">Product ask</div><div class="grey-line w90"></div><div class="grey-line w70"></div>
+  <div class="section-label">User &amp; context</div><div class="grey-line w60"></div><div class="grey-line w50"></div>
+  <div class="section-label">Requirements</div><div class="grey-line w80"></div><div class="grey-line w60"></div>
+  <div class="panel-actions"><button class="btn-primary" data-action="figma">Send to Exploration Agent</button><button class="btn-secondary" data-action="edit">Edit brief</button></div></div>`;
+}
+
+// ─── Toast ───
+const toastEl = document.createElement('div');
+toastEl.className = 'toast';
+document.body.appendChild(toastEl);
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  setTimeout(() => toastEl.classList.remove('show'), 2500);
+}
+
+// ─── Notes modal ───
+function showNotesModal(existingNote) {
+  const overlay = document.createElement('div');
+  overlay.className = 'edit-overlay';
+  overlay.innerHTML = `<div class="edit-modal">
+    <div class="edit-modal-header"><h3>${existingNote ? 'Edit your notes' : 'Add designer notes'}</h3><button class="edit-modal-close">&times;</button></div>
+    <div class="edit-modal-body">
+      <div><label>Your notes</label><textarea id="notesInput" placeholder="Add context, flag concerns, or note decisions...">${existingNote || ''}</textarea></div>
+      <div class="hint">Notes are attached alongside the AI analysis. The original brief is not modified.</div>
+    </div>
+    <div class="edit-modal-footer"><button class="edit-cancel">Cancel</button><button class="edit-save">${existingNote ? 'Update notes' : 'Add notes'}</button></div>
+  </div>`;
+  document.body.appendChild(overlay);
+  setTimeout(() => overlay.querySelector('#notesInput').focus(), 100);
+  const close = () => overlay.remove();
+  overlay.querySelector('.edit-modal-close').addEventListener('click', close);
+  overlay.querySelector('.edit-cancel').addEventListener('click', close);
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  overlay.querySelector('.edit-save').addEventListener('click', () => {
+    const text = overlay.querySelector('#notesInput').value.trim();
+    if (!text) { close(); return; }
+    state.notes[state.currentTicket] = text;
+    renderDesignerNotes(state.currentTicket, text);
+    close();
+    showToast('Notes added');
+  });
+}
+
+function renderDesignerNotes(ticketId, text) {
+  let existing = document.getElementById('designerNotes');
+  if (existing) existing.remove();
+  const actionsEl = document.querySelector('.panel-actions');
+  if (!actionsEl) return;
+  const now = new Date();
+  const timeStr = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const notes = document.createElement('div');
+  notes.id = 'designerNotes';
+  notes.className = 'designer-notes';
+  notes.innerHTML = `
+    <div class="designer-notes-header">
+      <div class="designer-notes-header-left">Designer notes</div>
+      <div class="designer-notes-actions"><button class="designer-notes-edit" id="editNotesBtn">Edit</button><button class="designer-notes-delete" id="deleteNotesBtn">Delete</button></div>
+    </div>
+    <div class="designer-notes-body"><p>${text.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p></div>`;
+  actionsEl.parentNode.insertBefore(notes, actionsEl);
+  notes.querySelector('#editNotesBtn').addEventListener('click', () => showNotesModal(state.notes[state.currentTicket]));
+  notes.querySelector('#deleteNotesBtn').addEventListener('click', () => { delete state.notes[state.currentTicket]; notes.remove(); showToast('Notes removed'); });
+}
+
+// ─── Tool picker ───
+const toolOptions = [
+  { id: 'figma', name: 'Figma Make', desc: 'Design explorations in Figma', agent: 'Figma Make Agent' },
+  { id: 'copilot', name: 'Copilot', desc: 'Code-based explorations', agent: 'Copilot Agent' },
+  { id: 'claude', name: 'Claude Code', desc: 'Prototype generation', agent: 'Claude Code Agent' }
+];
+
+function showToolPicker(btn) {
+  if (document.querySelector('.tool-popover')) return;
+  const wrapper = btn.closest('.panel-actions');
+  wrapper.style.position = 'relative';
+  const pop = document.createElement('div');
+  pop.className = 'tool-popover';
+  pop.innerHTML = `<div class="tool-popover-title">Exploration agent will use</div>` +
+    toolOptions.map(t => `<div class="tool-option" data-tool="${t.id}"><div class="tool-option-name">${t.name}</div></div>`).join('');
+  wrapper.appendChild(pop);
+  pop.querySelectorAll('.tool-option').forEach(opt => {
+    opt.addEventListener('click', () => {
+      const tool = toolOptions.find(t => t.id === opt.dataset.tool);
+      pop.remove();
+      sendToTool(btn, tool);
+    });
+  });
+  setTimeout(() => {
+    const dismiss = (e) => { if (!pop.contains(e.target) && e.target !== btn) { pop.remove(); document.removeEventListener('click', dismiss); } };
+    document.addEventListener('click', dismiss);
+  }, 10);
+}
+
+function sendToTool(btn, tool) {
+  btn.disabled = true;
+  btn.textContent = 'Sending...';
+  const t = tickets[state.currentTicket];
+  setTimeout(() => {
+    btn.innerHTML = '✓ Sent';
+    showToast('Brief sent to ' + tool.name);
+    const actionsEl = btn.closest('.panel-actions');
+    if (!actionsEl) return;
+    const handoff = document.createElement('div');
+    handoff.style.cssText = 'margin-top:12px;padding:10px;border:1px solid var(--border);border-radius:6px;font-size:11px;color:var(--text-secondary);animation:fadeIn .3s ease';
+    handoff.innerHTML = `<strong>Handed off</strong> — ${tool.agent} starting explorations for ${t.key}. Teams notification when ready.`;
+    actionsEl.parentNode.insertBefore(handoff, actionsEl.nextSibling);
+    document.querySelector('.panel-col').scrollTop = document.querySelector('.panel-col').scrollHeight;
+  }, 800);
+}
+
+// ─── Post questions to Jira ───
+function postQuestionsToJira(btn) {
+  btn.disabled = true;
+  btn.textContent = 'Posting...';
+  const t = tickets[state.currentTicket];
+  setTimeout(() => {
+    btn.innerHTML = '✓ Posted';
+    showToast('Questions posted to ' + t.key);
+    const commentSection = document.querySelector('.comments-placeholder');
+    if (!commentSection) return;
+    const newComment = document.createElement('div');
+    newComment.className = 'comment-block';
+    newComment.style.animation = 'fadeIn .3s ease';
+    newComment.innerHTML = `<div class="comment-avatar" style="background:#888"></div>
+      <div class="comment-lines"><div class="name">Design Pipeline Agent &middot; Just now</div>
+      <div class="grey-line short w90"></div><div class="grey-line short w70"></div><div class="grey-line short w60"></div></div>`;
+    commentSection.appendChild(newComment);
+    document.querySelector('.ticket-col').scrollTop = document.querySelector('.ticket-col').scrollHeight;
+  }, 800);
+}
+
+// ─── Click delegation ───
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.btn-primary');
+  if (btn && !btn.disabled) {
+    const action = btn.dataset.action;
+    if (action === 'figma') showToolPicker(btn);
+    else if (action === 'jira') postQuestionsToJira(btn);
+    return;
+  }
+  const secBtn = e.target.closest('.btn-secondary');
+  if (secBtn && !secBtn.disabled) {
+    const action = secBtn.dataset.action;
+    if (action === 'edit') {
+      showNotesModal(state.notes[state.currentTicket] || '');
+    } else if (action === 'generate') {
+      secBtn.disabled = true;
+      secBtn.textContent = 'Generating...';
+      const area = document.getElementById('responseArea');
+      setTimeout(() => {
+        area.innerHTML = `<div style="padding:16px 0"><div class="skeleton h16 w60"></div><div class="skeleton w90"></div><div class="skeleton w80"></div><div class="skeleton w90"></div><div style="height:10px"></div><div class="skeleton h16 w40"></div><div class="skeleton w80"></div></div>`;
+        setTimeout(() => {
+          state.analyzed[state.currentTicket] = 'generated';
+          renderResponse('generated');
+          setAnalyzed();
+          showToast('Brief generated with assumptions');
+          document.querySelector('.panel-col').scrollTop = 0;
+        }, 1500);
+      }, 400);
+    }
+  }
+});
+
+// ─── Table row clicks ───
+document.querySelectorAll('.ticket-table tbody tr').forEach(row => {
+  row.addEventListener('click', () => showDetail(row.dataset.ticket));
+});
+document.getElementById('backBtn').addEventListener('click', showList);
+
+// ─── WIZARD KEYBOARD CONTROLS ───
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+
+  if (e.key === 'Escape') {
+    if (state.currentTicket) showList();
+    return;
+  }
+
+  if (e.key === 'r' || e.key === 'R') {
+    if (!state.currentTicket) return;
+    delete state.analyzed[state.currentTicket];
+    delete state.notes[state.currentTicket];
+    state.loading = false;
+    resetAnalyze();
+    showToast('Reset');
+    return;
+  }
+
+  if (!state.loading || !state.currentTicket) return;
+
+  const type = e.key === '1' ? 'green' : e.key === '2' ? 'amber' : e.key === '3' ? 'blue' : null;
+  if (!type) return;
+
+  state.loading = false;
+  state.analyzed[state.currentTicket] = type;
+  renderResponse(type);
+  setAnalyzed();
+  document.querySelector('.panel-col').scrollTop = 0;
+});
+</script>
+</body>
+</html>
